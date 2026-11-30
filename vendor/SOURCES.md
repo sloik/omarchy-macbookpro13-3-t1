@@ -43,7 +43,7 @@ The `t1-revive-deps` tarballs are `git archive` of the pinned base commits liste
 Updated weekly by the `upstreams` GitHub Actions workflow.
 
 <!-- status:start -->
-Last checked: 2026-11-23 (UTC) by check-upstreams.sh.
+Last checked: 2026-11-30 (UTC) by check-upstreams.sh.
 
 | Source | Upstream | Pinned | Status |
 | --- | --- | --- | --- |
