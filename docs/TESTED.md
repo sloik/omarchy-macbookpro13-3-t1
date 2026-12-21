@@ -18,3 +18,15 @@ Whole-disk install, LUKS, no macOS. T1 firmware restored from a backup taken und
 
 Not yet checked: long sleeps,
 driver rebuild after a kernel update, `rebuild-t1-firmware.sh` on hardware.
+
+## MacBookPro13,3, Omarchy, kernel 7.3.6-17-omarchy — 2026-12-17
+
+| Item | Result |
+| --- | --- |
+| Touch Bar after s2idle, driver with t1-touchbar PR #1 and #5 | lit and keys work after one sleep; no driver errors in the kernel log |
+| T1 wakeup disabled (`t1-no-wake`) | 4 of 4 test sleeps held until the lid was opened; 1 of 5 without it |
+| Keyboard backlight (`kbd-backlight-sleep`) | off while asleep, level restored on wake |
+| Wake | opening the lid was enough, no keypress needed |
+| Daily use 2026-12-17 to 2026-12-21 | overnight sleeps of up to 20 hours; Touch Bar back after each wake, no problems noticed |
+
+The files were installed by hand; the updated `install-suspend-15inch.sh` was only run against a temporary directory.

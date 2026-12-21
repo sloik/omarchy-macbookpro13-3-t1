@@ -1,6 +1,6 @@
 # Vendored sources
 
-Exact copies of upstream code, so this repository still works if an upstream disappears.
+Copies of upstream code (exact, except where noted below), so this repository still works if an upstream disappears.
 `check-upstreams.sh` reports whether each original is still online at the pinned commit.
 
 | Path | Upstream | Commit | License |
@@ -16,6 +16,11 @@ Exact copies of upstream code, so this repository still works if an upstream dis
 | `t1-revive-deps/libimobiledevice-fa0f79190142.tar.gz` | https://github.com/libimobiledevice/libimobiledevice | fa0f79190142 | LGPL-2.1-or-later AND GPL-2.0-or-later |
 | `t1-revive-deps/usbmuxd-3ded00c9985a.tar.gz` | https://github.com/libimobiledevice/usbmuxd | 3ded00c9985a | GPL-2.0-only OR GPL-3.0-only |
 | `t1-revive-deps/idevicerestore-540c352c4c44.tar.gz` | https://github.com/libimobiledevice/idevicerestore | 540c352c4c44 | LGPL-2.1-or-later AND LGPL-3.0-or-later |
+
+`apple-ib-drv/apple-touchbar.c` carries two pull requests that are still open upstream, stored next to it as
+`*.applied.patch`: [#1](https://github.com/AJ-dev-i60/t1-touchbar/pull/1) by monomyth (a33c7eb27777: Touch Bar dark or its keys
+dead after s2idle) and [#5](https://github.com/AJ-dev-i60/t1-touchbar/pull/5) by newOnahtaN (6cb25ffa697b: kernel
+oops when the driver is removed while the bar is inactive). Drop them once the pinned commit includes both.
 
 The `t1-revive-deps` tarballs are `git archive` of the pinned base commits listed in
 `t1-revive/vendor/refs.env`; t1-revive's own patches (`t1-revive/vendor/patches/`) are applied at build time
