@@ -93,8 +93,9 @@ Want SSH earlier (to drive the rest remotely)? `sudo bash enable-ssh.sh`.
 - **Suspend on the 15-inch (13,3 / 14,3):** `sudo bash install-suspend-15inch.sh`, reboot. Without it,
   Omarchy's NVMe suspend fix lands on the Radeon (`01:00.0`; the NVMe is `02:00.0` on 15-inch models,
   omacom/omarchy#10826), `deep` sleep can resume to a black screen, and `s2idle` alone leaves USB-C dead.
-  Recipe and full explanation: nohzafk/omarchy-macbookpro-t1 PR #5 (strawberry-code). Wake with a keypress;
-  opening the lid alone does not finish resume.
+  It also stops the T1 from waking the Mac right after the lid closes, and turns the keyboard backlight
+  off during sleep. Recipe and full explanation: nohzafk/omarchy-macbookpro-t1 PR #5 (strawberry-code).
+  Wake with a keypress; opening the lid alone does not finish resume.
 - **Trackpad:** `extras/trackpad.lua`: macOS-style scrolling and lower-right-corner right-click.
 
 ## Good to know

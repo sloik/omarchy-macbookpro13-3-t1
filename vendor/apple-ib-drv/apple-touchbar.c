@@ -150,6 +150,7 @@ struct appletb_device {
 	}			mode_iface, disp_iface;
 
 	struct input_handler	inp_handler;
+	bool			inp_handler_registered;
 	struct input_handle	kbd_handle;
 	struct input_handle	tpd_handle;
 
@@ -263,6 +264,19 @@ static int appletb_set_tb_mode(struct appletb_device *tb_dev,
 
 			usleep_range(1000 << tries, 3000 << tries);
 		} while (++tries < 5);
+
+		/*
+		 * usb_control_msg() returns the number of bytes transferred on
+		 * success. The mode report is one byte, while the worker expects
+		 * its helper to return zero on success.
+		 */
+		if (rc == 1)
+			rc = 0;
+		else if (rc >= 0) {
+			hid_err(tb_dev->mode_iface.hdev,
+				"Short touch bar mode transfer (%d/1)\n", rc);
+			rc = -EIO;
+		}
 	} else {
 		rc = hid_hw_raw_request(tb_dev->mode_iface.hdev, report->id,
 					(__u8 *) buf, 2, report->type,
@@ -764,8 +778,14 @@ static int appletb_hid_event(struct hid_device *hdev, struct hid_field *field,
 	 * we do want to wake up the screen if it's asleep, so generate a dummy
 	 * event in that case.
 	 */
+	/*
+	 * T1 has no independent display-control interface, and its display
+	 * helper is intentionally a no-op. Do not suppress a real key from
+	 * the logical display cache when the mode itself is active.
+	 */
 	if (tb_dev->cur_tb_mode == APPLETB_CMD_MODE_OFF ||
-	    tb_dev->cur_tb_disp == APPLETB_CMD_DISP_OFF) {
+	    (!tb_dev->is_t1 &&
+	     tb_dev->cur_tb_disp == APPLETB_CMD_DISP_OFF)) {
 		send_dummy = true;
 		rc = 1;
 	/* translate special keys */
@@ -1255,6 +1275,7 @@ static int appletb_probe(struct hid_device *hdev,
 				rc);
 			goto mark_inactive;
 		}
+		tb_dev->inp_handler_registered = true;
 
 		/* initialize sysfs attributes */
 		rc = sysfs_create_group(&tb_dev->mode_iface.hdev->dev.kobj,
@@ -1272,6 +1293,7 @@ static int appletb_probe(struct hid_device *hdev,
 
 unreg_handler:
 	input_unregister_handler(&tb_dev->inp_handler);
+	tb_dev->inp_handler_registered = false;
 mark_inactive:
 	appletb_test_and_mark_inactive(tb_dev, hdev);
 	cancel_delayed_work_sync(&tb_dev->tb_work);
@@ -1294,6 +1316,7 @@ static void appletb_remove(struct hid_device *hdev)
 				   &appletb_attr_group);
 
 		input_unregister_handler(&tb_dev->inp_handler);
+		tb_dev->inp_handler_registered = false;
 
 		cancel_delayed_work_sync(&tb_dev->tb_work);
 		appletb_set_tb_mode(tb_dev, APPLETB_CMD_MODE_OFF);
@@ -1303,6 +1326,22 @@ static void appletb_remove(struct hid_device *hdev)
 			hid_hw_power(tb_dev->disp_iface.hdev, PM_HINT_NORMAL);
 
 		dev_info(tb_dev->log_dev, "Touchbar deactivated\n");
+	} else if (tb_dev->inp_handler_registered &&
+		   (hdev == tb_dev->mode_iface.hdev ||
+		    hdev == tb_dev->disp_iface.hdev)) {
+		/*
+		 * Removed while inactive (e.g. after a resume that never
+		 * re-activated the bar): still tear down what probe set up,
+		 * or the input core keeps a handler pointing into freed
+		 * module memory.
+		 */
+		if (tb_dev->mode_iface.hdev)
+			sysfs_remove_group(&tb_dev->mode_iface.hdev->dev.kobj,
+					   &appletb_attr_group);
+		input_unregister_handler(&tb_dev->inp_handler);
+		tb_dev->inp_handler_registered = false;
+		cancel_delayed_work_sync(&tb_dev->tb_work);
+		dev_info(tb_dev->log_dev, "Touchbar torn down while inactive\n");
 	}
 
 	hid_hw_close(hdev);
@@ -1405,8 +1444,8 @@ static int appletb_reset_resume(struct hid_device *hdev)
 	if (iface_info)
 		iface_info->suspended = false;
 
-	if ((tb_dev->mode_iface.hdev && !tb_dev->mode_iface.suspended) &&
-	    (tb_dev->disp_iface.hdev && !tb_dev->disp_iface.suspended)) {
+	if ((!tb_dev->mode_iface.hdev || !tb_dev->mode_iface.suspended) &&
+	    (!tb_dev->disp_iface.hdev || !tb_dev->disp_iface.suspended)) {
 		/*
 		 * Restore touch bar state. Note that autopm state is not
 		 * preserved, so need explicitly restore that here.
@@ -1471,6 +1510,7 @@ static struct hid_driver appletb_hid_driver = {
 	.input_configured = appletb_input_configured,
 #ifdef CONFIG_PM
 	.suspend = appletb_suspend,
+	.resume = appletb_reset_resume,
 	.reset_resume = appletb_reset_resume,
 #endif
 };
@@ -1500,6 +1540,10 @@ error:
 static void __exit appletb_exit(void)
 {
 	hid_unregister_driver(&appletb_hid_driver);
+	if (appletb_dev->inp_handler_registered) {
+		input_unregister_handler(&appletb_dev->inp_handler);
+		appletb_dev->inp_handler_registered = false;
+	}
 	appletb_free_device(appletb_dev);
 }
 

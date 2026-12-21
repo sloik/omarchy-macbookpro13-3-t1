@@ -1,0 +1,20 @@
+#!/bin/sh
+# T1 MacBook Pro, s2idle: the keyboard backlight stays lit while the Mac sleeps.
+# Turn it off before sleep and restore the level on wake.
+led="/sys/class/leds/spi::kbd_backlight/brightness"
+saved=/run/kbd-backlight-sleep
+[ -w "$led" ] || exit 0
+case "$1" in
+  pre)
+    level=$(cat "$led")
+    # Already off (e.g. blanked by the lock screen): leave it to whoever did it.
+    [ "$level" -gt 0 ] 2>/dev/null || exit 0
+    echo "$level" > "$saved" && echo 0 > "$led"
+    ;;
+  post)
+    [ -s "$saved" ] || exit 0
+    cat "$saved" > "$led"
+    rm -f "$saved"
+    ;;
+esac
+exit 0
